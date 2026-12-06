@@ -49,6 +49,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() => _busy = true);
     try {
       await widget.authService.signOut();
+      // Profile is opened on top of the groups screen; go back to the root so
+      // the signed-out app shows the sign-in screen.
+      if (mounted) Navigator.of(context).popUntil((route) => route.isFirst);
     } on AppFailure catch (error) {
       if (mounted) _showMessage(error.message);
     } finally {

@@ -33,13 +33,107 @@ service cloud.firestore {
         && request.resource.data.paymentNote.size() <= 120;
     }
 
+    // ---- Group helpers (Member 2) -----------------------------------------
+
+    function isMember(groupId) {
+      return signedIn()
+        && request.auth.uid in get(/databases/$(database)/documents/groups/$(groupId)).data.memberIds;
+    }
+
+    function hasValidNewGroup(groupId) {
+      let data = request.resource.data;
+      return data.keys().hasAll([
+          'id',
+          'name',
+          'inviteCode',
+          'memberIds',
+          'createdBy',
+          'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'id',
+          'name',
+          'inviteCode',
+          'memberIds',
+          'createdBy',
+          'createdAt'
+        ])
+        && data.id == groupId
+        && data.name is string
+        && data.name.size() >= 2
+        && data.name.size() <= 40
+        && data.inviteCode is string
+        && data.inviteCode.matches('^[A-Z0-9]{6}$')
+        && data.createdBy == request.auth.uid
+        && data.memberIds is list
+        && data.memberIds.size() == 1
+        && data.memberIds[0] == request.auth.uid
+        && data.createdAt == request.time;
+    }
+
+    // A non-member may change ONLY memberIds, and only by adding themselves.
+    function isJoiningSelf() {
+      let before = resource.data.memberIds;
+      let after = request.resource.data.memberIds;
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberIds'])
+        && !(request.auth.uid in before)
+        && after.size() == before.size() + 1
+        && after.hasAll(before)
+        && request.auth.uid in after;
+    }
+
+    // ---- users --------------------------------------------------------------
+    // Group members need to see each other's name and payment note, so any
+    // signed-in person may read ONE profile by uid. Listing/searching the
+    // users collection is still blocked.
+
     match /users/{uid} {
-      allow get: if ownsProfile(uid);
+      allow get: if signedIn();
       allow list: if false;
       allow create: if ownsProfile(uid) && hasValidProfileFields(uid);
       allow update: if ownsProfile(uid)
         && hasValidProfileFields(uid)
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['paymentNote']);
+      allow delete: if false;
+    }
+
+    // ---- groups (Member 2) ----------------------------------------------------
+    // `list` must be open to signed-in users so "join with invite code" can
+    // look a group up by its code before the person is a member.
+
+    match /groups/{groupId} {
+      allow get: if signedIn() && request.auth.uid in resource.data.memberIds;
+      allow list: if signedIn();
+      allow create: if signedIn() && hasValidNewGroup(groupId);
+      allow update: if signedIn() && isJoiningSelf();
+      allow delete: if false;
+    }
+
+    // ---- expenses (Member 3 starter rules, review before relying on them) -----
+
+    match /expenses/{expenseId} {
+      allow read: if isMember(resource.data.groupId);
+      allow create: if isMember(request.resource.data.groupId)
+        && request.resource.data.totalCentavos is int
+        && request.resource.data.totalCentavos > 0;
+      allow update, delete: if false;
+    }
+
+    // ---- settlements (Member 4 starter rules, review before relying on them) --
+
+    match /settlements/{settlementId} {
+      allow read: if isMember(resource.data.groupId);
+      allow create: if isMember(request.resource.data.groupId)
+        && request.resource.data.fromUid == request.auth.uid
+        && request.resource.data.status == 'pending'
+        && request.resource.data.amountCentavos is int
+        && request.resource.data.amountCentavos > 0;
+      // Only the person being paid can confirm, and only status changes.
+      allow update: if signedIn()
+        && resource.data.toUid == request.auth.uid
+        && resource.data.status == 'pending'
+        && request.resource.data.status == 'settled'
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['status']);
       allow delete: if false;
     }
 

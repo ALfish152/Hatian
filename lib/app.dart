@@ -2,17 +2,23 @@ import 'package:flutter/material.dart';
 
 import 'models/app_user.dart';
 import 'screens/auth_screen.dart';
-import 'screens/profile_screen.dart';
+import 'screens/home_groups_screen.dart';
 import 'services/auth_service.dart';
 import 'services/firestore_service.dart';
 import 'theme/app_theme.dart';
 import 'widgets/hatian_mark.dart';
 
 class HatianApp extends StatelessWidget {
-  const HatianApp({super.key, this.authService, this.firestoreService});
+  const HatianApp({
+    super.key,
+    this.authService,
+    this.firestoreService,
+    this.groupService,
+  });
 
   final AuthService? authService;
   final ProfileService? firestoreService;
+  final GroupService? groupService;
 
   @override
   Widget build(BuildContext context) {
@@ -33,15 +39,21 @@ class HatianApp extends StatelessWidget {
           }
           final user = snapshot.data;
           if (user == null) return AuthScreen(authService: auth);
-          return ProfileScreen(
+          return HomeGroupsScreen(
             user: user,
             authService: auth,
-            firestoreService: profiles,
+            profileService: profiles,
+            groupService: groupService ?? _defaultGroupService(profiles),
           );
         },
       ),
     );
   }
+}
+
+GroupService _defaultGroupService(ProfileService profiles) {
+  if (profiles is GroupService) return profiles as GroupService;
+  return FirestoreService();
 }
 
 class _LaunchScreen extends StatelessWidget {
