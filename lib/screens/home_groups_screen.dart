@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-
+import 'group_detail_screen.dart';
 import '../models/app_user.dart';
 import '../models/group.dart';
 import '../services/auth_service.dart';
@@ -65,16 +65,20 @@ class _HomeGroupsScreenState extends State<HomeGroupsScreen> {
       ..showSnackBar(SnackBar(content: Text('You joined ${group.name}.')));
   }
 
-  /// MEMBER 3 HOOK: once `GroupDetailScreen` exists, replace the body of this
-  /// method with a Navigator.push to it. Until then, tapping a group shows
-  /// its invite code and member list.
-  Future<void> _openGroup(Group group, {String? headline}) {
-    return showGroupInfoSheet(
-      context,
-      group: group,
-      groupService: widget.groupService,
-      currentUid: widget.user.uid,
-      headline: headline,
+  Future<void> _openGroup(Group group, {String? headline}) async {
+    if (headline != null && mounted) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(headline)));
+    }
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => GroupDetailScreen(
+          group: group,
+          currentUserUid: widget.user.uid,
+          groupService: widget.groupService,
+        ),
+      ),
     );
   }
 
