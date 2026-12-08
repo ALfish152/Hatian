@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 
+import '../models/settlement.dart';
 import '../models/expense.dart';
 import '../utils/balance_calculator.dart';
 import 'app_failure.dart';
@@ -36,8 +37,7 @@ class ExpenseService {
   /// (no composite Firestore index needed).
   Stream<List<Expense>> watchGroupExpenses(String groupId) {
     return _expenses.where('groupId', isEqualTo: groupId).snapshots().map((
-        snapshot,
-        ) {
+        snapshot,) {
       final items = snapshot.docs.map(_expenseFromDoc).toList();
       items.sort((a, b) {
         final left = a.createdAt ?? DateTime.now();
@@ -51,8 +51,7 @@ class ExpenseService {
   /// Streams confirmed ('settled') repayments for [groupId] so balances stay accurate.
   Stream<List<SettledPayment>> watchSettledPayments(String groupId) {
     return _settlements.where('groupId', isEqualTo: groupId).snapshots().map((
-        snapshot,
-        ) {
+        snapshot,) {
       final settled = <SettledPayment>[];
       for (final doc in snapshot.docs) {
         final raw = doc.data();
@@ -124,6 +123,100 @@ class ExpenseService {
         error.code == 'permission-denied'
             ? 'You are not allowed to add expenses here. Check Firestore rules.'
             : 'Could not save expense (${error.code}). Please try again.',
+      );
+    }
+  }
+  Stream<List<Settlement>> watchSettlements(String groupId) {
+    return _settlements.where('groupId', isEqualTo: groupId).snapshots().map((
+        snapshot,
+        ) {
+      final items = <Settlement>[];
+      for (final doc in snapshot.docs) {
+        final raw = doc.data();
+        if (raw is! Map) continue;
+        final data = Map<String, dynamic>.from(raw);
+        final created = data['createdAt'];
+        try {
+          items.add(
+            Settlement.fromMap(
+              doc.id,
+              data,
+              createdAt: created is Timestamp ? created.toDate() : null,
+            ),
+          );
+        } on FormatException {
+          continue;
+        }
+      }
+      items.sort((a, b) {
+        final left = a.createdAt ?? DateTime.now();
+        final right = b.createdAt ?? DateTime.now();
+        return right.compareTo(left);
+      });
+      return items;
+    });
+  }
+
+  Future<void> createSettlement({
+    required String groupId,
+    required String fromUid,
+    required String toUid,
+    required int amountCentavos,
+    required String method,
+    String note = '',
+  }) async {
+    if (amountCentavos <= 0) {
+      throw const AppFailure('Amount must be greater than ₱0.00.');
+    }
+    if (fromUid == toUid) {
+      throw const AppFailure('You cannot pay yourself.');
+    }
+    if (!Settlement.methods.contains(method)) {
+      throw const AppFailure('Please choose a payment method.');
+    }
+    try {
+      final ref = _settlements.doc();
+      await ref
+          .set({
+        'id': ref.id,
+        'groupId': groupId,
+        'fromUid': fromUid,
+        'toUid': toUid,
+        'amountCentavos': amountCentavos,
+        'status': Settlement.statusPending,
+        'method': method,
+        'note': note.trim(),
+        'createdAt': FieldValue.serverTimestamp(),
+      })
+          .timeout(_writeTimeout);
+    } on TimeoutException {
+      throw const AppFailure(
+        'Saving took too long. Check your connection and try again.',
+      );
+    } on FirebaseException catch (error) {
+      throw AppFailure(
+        error.code == 'permission-denied'
+            ? 'You are not allowed to record this payment. Check Firestore rules.'
+            : 'Could not record payment (${error.code}). Please try again.',
+      );
+    }
+  }
+
+  Future<void> confirmSettlement(String settlementId) async {
+    try {
+      await _settlements
+          .doc(settlementId)
+          .update({'status': Settlement.statusSettled})
+          .timeout(_writeTimeout);
+    } on TimeoutException {
+      throw const AppFailure(
+        'Confirming took too long. Check your connection and try again.',
+      );
+    } on FirebaseException catch (error) {
+      throw AppFailure(
+        error.code == 'permission-denied'
+            ? 'Only the person who was paid can confirm this payment.'
+            : 'Could not confirm payment (${error.code}). Please try again.',
       );
     }
   }

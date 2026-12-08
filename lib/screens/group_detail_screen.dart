@@ -4,10 +4,14 @@ import 'package:flutter/services.dart';
 import '../models/app_user.dart';
 import '../models/expense.dart';
 import '../models/group.dart';
+import '../models/settlement.dart';
+import '../services/app_failure.dart';
 import '../services/expense_service.dart';
 import '../services/firestore_service.dart';
 import '../utils/balance_calculator.dart';
+import '../widgets/settlement_list.dart';
 import 'add_expense_screen.dart';
+import 'settle_up_dialog.dart';
 
 class GroupDetailScreen extends StatefulWidget {
   const GroupDetailScreen({
@@ -152,10 +156,21 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
                 final expenses = expenseSnap.data ?? const [];
 
-                return StreamBuilder<List<SettledPayment>>(
-                  stream: _expenseService.watchSettledPayments(group.id),
+                return StreamBuilder<List<Settlement>>(
+                  stream: _expenseService.watchSettlements(group.id),
                   builder: (context, settledSnap) {
-                    final settled = settledSnap.data ?? const [];
+                    final settlements = settledSnap.data ?? const [];
+                    // Only confirmed ("settled") payments change balances.
+                    final settled = settlements
+                        .where((p) => p.isSettled)
+                        .map(
+                          (p) => SettledPayment(
+                        fromUid: p.fromUid,
+                        toUid: p.toUid,
+                        amountCentavos: p.amountCentavos,
+                      ),
+                    )
+                        .toList();
                     final netBalances = BalanceCalculator.computeNetBalances(
                       memberUids: group.memberIds,
                       expenses: expenses,
@@ -172,6 +187,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                           group,
                           netBalances,
                           suggestions,
+                          settlements,
                         ),
                         _buildMembersTab(context, group),
                       ],
@@ -225,6 +241,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       Group group,
       Map<String, int> netBalances,
       List<RepaymentSuggestion> suggestions,
+      List<Settlement> settlements,
       ) {
     final theme = Theme.of(context);
 
@@ -258,20 +275,19 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
                     fontWeight: FontWeight.bold,
                   ),
                 ),
-                trailing: widget.onSettleTap != null
-                    ? FilledButton.tonal(
-                  onPressed: () => widget.onSettleTap!(
-                    context,
-                    group,
-                    s,
-                    _profiles,
-                  ),
-                  child: const Text('Settle'),
-                )
-                    : null,
+                trailing: _settleAction(context, group, s, settlements),
               ),
             );
           }),
+        const SizedBox(height: 20),
+        Text('Payments', style: theme.textTheme.titleMedium),
+        const SizedBox(height: 8),
+        SettlementList(
+          settlements: settlements,
+          currentUserUid: widget.currentUserUid,
+          nameFor: _nameFor,
+          onConfirm: _confirmSettlement,
+        ),
         const SizedBox(height: 20),
         Text('Net Balances', style: theme.textTheme.titleMedium),
         const SizedBox(height: 8),
@@ -304,6 +320,52 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         }),
       ],
     );
+  }
+
+  /// Settle button for the debtor, "Pending" chip once they marked it paid.
+  Widget? _settleAction(
+      BuildContext context,
+      Group group,
+      RepaymentSuggestion s,
+      List<Settlement> settlements,
+      ) {
+    final hasPending = settlements.any(
+          (p) => p.isPending && p.fromUid == s.fromUid && p.toUid == s.toUid,
+    );
+    if (hasPending) return const Chip(label: Text('Pending'));
+
+    // Only the debtor marks a repayment as paid.
+    if (s.fromUid != widget.currentUserUid) return null;
+
+    return FilledButton.tonal(
+      onPressed: () {
+        final custom = widget.onSettleTap;
+        if (custom != null) {
+          custom(context, group, s, _profiles);
+          return;
+        }
+        showSettleUpDialog(
+          context,
+          group: group,
+          suggestion: s,
+          profiles: _profiles,
+          expenseService: _expenseService,
+        );
+      },
+      child: const Text('Settle'),
+    );
+  }
+
+  Future<void> _confirmSettlement(Settlement settlement) async {
+    final messenger = ScaffoldMessenger.of(context);
+    try {
+      await _expenseService.confirmSettlement(settlement.id);
+      messenger.showSnackBar(
+        const SnackBar(content: Text('Payment confirmed. Balances updated.')),
+      );
+    } on AppFailure catch (failure) {
+      messenger.showSnackBar(SnackBar(content: Text(failure.message)));
+    }
   }
 
   Widget _buildMembersTab(BuildContext context, Group group) {
