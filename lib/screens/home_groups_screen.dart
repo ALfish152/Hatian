@@ -7,8 +7,13 @@ import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/group_balance_badge.dart';
 import '../widgets/group_dialogs.dart';
+import '../widgets/overall_balance_card.dart';
 import '../widgets/hatian_mark.dart';
 import 'profile_screen.dart';
+import '../utils/navigation.dart';
+import '../widgets/hatian_card.dart';
+import 'activity_screen.dart';
+import 'add_expense_screen.dart';
 
 /// "My Groups" home: joined groups, create a group, join with an invite code.
 class HomeGroupsScreen extends StatefulWidget {
@@ -83,6 +88,102 @@ class _HomeGroupsScreenState extends State<HomeGroupsScreen> {
     );
   }
 
+  Future<Group?> _pickGroup(List<Group> groups) {
+    return showModalBottomSheet<Group>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) {
+        final hc = sheetContext.hc;
+        return Container(
+          padding: const EdgeInsets.fromLTRB(24, 13, 24, 20),
+          decoration: BoxDecoration(
+            color: hc.card,
+            borderRadius: const BorderRadius.vertical(
+              top: Radius.circular(28),
+            ),
+          ),
+          child: SafeArea(
+            top: false,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Center(
+                  child: Container(
+                    width: 42,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: hc.line,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 20),
+                const Text(
+                  'Add an expense to…',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 18),
+                ),
+                const SizedBox(height: 8),
+                Flexible(
+                  child: ListView(
+                    shrinkWrap: true,
+                    children: [
+                      for (final group in groups)
+                        ListTile(
+                          contentPadding: EdgeInsets.zero,
+                          leading: HatianAvatar(name: group.name),
+                          title: Text(
+                            group.name,
+                            style: const TextStyle(fontWeight: FontWeight.w700),
+                          ),
+                          subtitle: Text(
+                            '${group.memberIds.length} ${group.memberIds.length == 1 ? 'member' : 'members'}',
+                            style: TextStyle(color: hc.muted),
+                          ),
+                          trailing: Icon(
+                            Icons.chevron_right_rounded,
+                            color: hc.muted,
+                          ),
+                          onTap: () => Navigator.pop(sheetContext, group),
+                        ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+
+  Future<void> _addExpense(List<Group> groups) async {
+    final Group? picked = groups.length == 1
+        ? groups.first
+        : await _pickGroup(groups);
+    if (picked == null || !mounted) return;
+
+    var profiles = <String, UserProfile>{};
+    try {
+      profiles = await widget.groupService.fetchMemberProfiles(
+        picked.memberIds,
+      );
+    } catch (_) {
+      // The form falls back to generic names if profiles can't be read.
+    }
+    if (!mounted) return;
+
+    await Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => AddExpenseScreen(
+          group: picked,
+          currentUserUid: widget.user.uid,
+          memberProfiles: profiles,
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final name = widget.user.name.trim();
@@ -132,7 +233,7 @@ class _HomeGroupsScreenState extends State<HomeGroupsScreen> {
                   padding: const EdgeInsets.fromLTRB(24, 20, 24, 36),
                   children: [
                     Text(
-                      'YOUR GROUPS',
+                      'HOME',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: context.hc.muted,
                         letterSpacing: 1.3,
@@ -149,6 +250,14 @@ class _HomeGroupsScreenState extends State<HomeGroupsScreen> {
                       ),
                     ),
                     const SizedBox(height: 18),
+                    if (snapshot.hasData && snapshot.data!.isNotEmpty) ...[
+                      OverallBalanceCard(
+                        groups: snapshot.data!,
+                        currentUserUid: widget.user.uid,
+                        onOpenGroup: (group) => _openGroup(group),
+                      ),
+                      const SizedBox(height: 18),
+                    ],
                     Row(
                       children: [
                         Expanded(
@@ -184,8 +293,35 @@ class _HomeGroupsScreenState extends State<HomeGroupsScreen> {
                         ),
                       ],
                     ),
+                    if (snapshot.hasData && snapshot.data!.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      FilledButton.icon(
+                        key: const Key('groups.addExpense'),
+                        onPressed: () => _addExpense(snapshot.data!),
+                        style: FilledButton.styleFrom(
+                          backgroundColor: context.hc.mint,
+                          foregroundColor: context.hc.onMint,
+                          minimumSize: const Size.fromHeight(50),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                        ),
+                        icon: const Icon(Icons.receipt_long_rounded, size: 20),
+                        label: const Text('Add expense'),
+                      ),
+                    ],
                     const SizedBox(height: 22),
                     ..._content(snapshot),
+                    if (snapshot.hasData && snapshot.data!.isNotEmpty) ...[
+                      const SizedBox(height: 12),
+                      ActivityScreen(
+                        user: widget.user,
+                        groupService: widget.groupService,
+                        embedded: true,
+                        limit: 3,
+                        onSeeAll: () => mainTabNotifier.value = 2,
+                      ),
+                    ],
                   ],
                 );
               },
@@ -227,8 +363,23 @@ class _HomeGroupsScreenState extends State<HomeGroupsScreen> {
         ),
       ];
     }
-    return [
-      for (final group in groups) ...[
+        return [
+      Row(
+        children: [
+          const Expanded(
+            child: Text(
+              'Your groups',
+              style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+            ),
+          ),
+          TextButton(
+            onPressed: () => mainTabNotifier.value = 1,
+            child: Text(groups.length > 3 ? 'See all ${groups.length}' : 'See all'),
+          ),
+        ],
+      ),
+      const SizedBox(height: 4),
+      for (final group in groups.take(3)) ...[
         _GroupCard(
           group: group,
           currentUserUid: widget.user.uid,

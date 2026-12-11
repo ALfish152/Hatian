@@ -10,6 +10,7 @@ import '../services/expense_service.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../utils/balance_calculator.dart';
+import '../utils/navigation.dart';
 import '../widgets/hatian_card.dart';
 import '../widgets/settlement_list.dart';
 import 'add_expense_screen.dart';
@@ -100,6 +101,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
             appBar: AppBar(
               title: Text(group.name),
               actions: [
+                IconButton(
+                  tooltip: 'Home',
+                  icon: const Icon(Icons.home_rounded),
+                  onPressed: () => goHome(context),
+                ),
                 IconButton(
                   tooltip: 'Copy Invite Code (${group.inviteCode})',
                   icon: const Icon(Icons.share),

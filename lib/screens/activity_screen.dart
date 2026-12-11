@@ -44,11 +44,19 @@ class ActivityScreen extends StatefulWidget {
     required this.user,
     required this.groupService,
     this.expenseService,
+    this.embedded = false,
+    this.limit,
+    this.onSeeAll,
   });
 
   final AppUser user;
   final GroupService groupService;
   final ExpenseService? expenseService;
+
+  /// When true, shows a short preview (no app bar) for the Home screen.
+  final bool embedded;
+  final int? limit;
+  final VoidCallback? onSeeAll;
 
   @override
   State<ActivityScreen> createState() => _ActivityScreenState();
@@ -271,6 +279,7 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   @override
   Widget build(BuildContext context) {
+    if (widget.embedded) return _body(context);
     return Scaffold(
       appBar: AppBar(title: const Text('Activity')),
       body: SafeArea(
@@ -286,6 +295,11 @@ class _ActivityScreenState extends State<ActivityScreen> {
 
   Widget _body(BuildContext context) {
     final hc = context.hc;
+
+    // On Home, stay quiet while loading or if something fails.
+    if (widget.embedded && (_error != null || !_loaded)) {
+      return const SizedBox.shrink();
+    }
 
     if (_error != null) {
       return Center(
@@ -304,6 +318,36 @@ class _ActivityScreenState extends State<ActivityScreen> {
     }
 
     final events = _buildEvents();
+    if (widget.embedded) {
+      if (events.isEmpty) return const SizedBox.shrink();
+      final shown = events.take(widget.limit ?? 3).toList();
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Expanded(
+                child: Text(
+                  'Recent activity',
+                  style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+                ),
+              ),
+              TextButton(
+                onPressed: widget.onSeeAll,
+                child: const Text('See all'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 4),
+          for (final event in shown)
+            _EventCard(
+              event: event,
+              timeLabel: _timeAgo(event.time),
+              onTap: () => _openGroup(event.group),
+            ),
+        ],
+      );
+    }
     if (events.isEmpty) {
       return Center(
         child: Padding(

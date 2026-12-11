@@ -124,10 +124,10 @@ extension HatianThemeContext on BuildContext {
   HatianColors get hc =>
       Theme.of(this).extension<HatianColors>() ?? HatianColors.light;
 }
-/// App-wide theme choice. Changed from the Profile screen.
-/// Stays light until every screen is converted, then switch to ThemeMode.system.
+/// App-wide theme choice. Follows the phone's setting until the person
+/// changes it in Profile > Appearance.
 final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier<ThemeMode>(
-  ThemeMode.light,
+  ThemeMode.system,
 );
 class AppTheme {
   static ThemeData get light => _build(Brightness.light);

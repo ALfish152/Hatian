@@ -77,7 +77,7 @@ Future<void> showGroupInfoSheet(
                   Text(
                     headline ??
                         '$count ${count == 1 ? 'member' : 'members'} in this group',
-                    style: const TextStyle(color: AppColors.muted, height: 1.4),
+                    style: TextStyle(color: context.hc.muted, height: 1.4),
                   ),
                   const SizedBox(height: 20),
                   InviteCodeCard(code: live.inviteCode),
@@ -114,9 +114,9 @@ class _SheetShell extends StatelessWidget {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Container(
         padding: const EdgeInsets.fromLTRB(24, 13, 24, 28),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: context.hc.card,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SafeArea(
           top: false,
@@ -129,7 +129,7 @@ class _SheetShell extends StatelessWidget {
                   width: 42,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.line,
+                    color: context.hc.line,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -154,7 +154,7 @@ class _SectionLabel extends StatelessWidget {
     return Text(
       text,
       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-        color: AppColors.muted,
+        color: context.hc.muted,
         letterSpacing: 1.3,
         fontWeight: FontWeight.w800,
       ),
@@ -171,9 +171,12 @@ class _SubmitChild extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (!busy) return Text(label);
-    return const SizedBox.square(
+    return SizedBox.square(
       dimension: 20,
-      child: CircularProgressIndicator(strokeWidth: 2.4),
+      child: CircularProgressIndicator(
+        strokeWidth: 2.4,
+        color: Theme.of(context).colorScheme.onPrimary,
+      ),
     );
   }
 }
@@ -250,9 +253,9 @@ class _CreateGroupSheetState extends State<_CreateGroupSheet> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Roommates, barkada, classmates, family — you will get an invite code to share.',
-            style: TextStyle(color: AppColors.muted, height: 1.4),
+            style: TextStyle(color: context.hc.muted, height: 1.4),
           ),
           const SizedBox(height: 18),
           TextField(
@@ -365,9 +368,9 @@ class _JoinGroupSheetState extends State<_JoinGroupSheet> {
             ),
           ),
           const SizedBox(height: 8),
-          const Text(
+          Text(
             'Ask a group member for their 6-character code.',
-            style: TextStyle(color: AppColors.muted, height: 1.4),
+            style: TextStyle(color: context.hc.muted, height: 1.4),
           ),
           const SizedBox(height: 18),
           TextField(
@@ -438,7 +441,7 @@ class _InviteCodeCardState extends State<InviteCodeCard> {
     return Container(
       padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
       decoration: BoxDecoration(
-        color: AppColors.mint,
+        color: context.hc.mint,
         borderRadius: BorderRadius.circular(20),
       ),
       child: Row(
@@ -447,16 +450,16 @@ class _InviteCodeCardState extends State<InviteCodeCard> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
+                Text(
                   'Invite code',
-                  style: TextStyle(color: AppColors.muted, fontSize: 12),
+                  style: TextStyle(color: context.hc.muted, fontSize: 12),
                 ),
                 const SizedBox(height: 4),
                 Text(
                   widget.code,
                   key: const Key('groups.inviteCode'),
-                  style: const TextStyle(
-                    color: AppColors.deepForest,
+                  style: TextStyle(
+                    color: context.hc.onMint,
                     fontSize: 30,
                     fontWeight: FontWeight.w800,
                     letterSpacing: 6,
@@ -618,8 +621,8 @@ class _MemberTile extends StatelessWidget {
                     padding: const EdgeInsets.only(top: 2),
                     child: Text(
                       note,
-                      style: const TextStyle(
-                        color: AppColors.muted,
+                      style: TextStyle(
+                        color: context.hc.muted,
                         fontSize: 13,
                       ),
                     ),
@@ -631,13 +634,13 @@ class _MemberTile extends StatelessWidget {
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
               decoration: BoxDecoration(
-                color: AppColors.mint,
+                color: context.hc.mint,
                 borderRadius: BorderRadius.circular(30),
               ),
-              child: const Text(
+              child: Text(
                 'Owner',
                 style: TextStyle(
-                  color: AppColors.forest,
+                  color: context.hc.onMint,
                   fontSize: 11,
                   fontWeight: FontWeight.w700,
                 ),
