@@ -37,9 +37,13 @@ class BalanceCalculator {
   static String formatCentavos(int centavos) {
     final sign = centavos < 0 ? '-' : '';
     final absVal = centavos.abs();
-    final pesos = absVal ~/ 100;
+    final pesos = (absVal ~/ 100).toString();
     final cents = (absVal % 100).toString().padLeft(2, '0');
-    return '$sign₱$pesos.$cents';
+    final grouped = pesos.replaceAllMapped(
+      RegExp(r'\B(?=(\d{3})+(?!\d))'),
+          (match) => ',',
+    );
+    return '$sign₱$grouped.$cents';
   }
 
   /// Divides [totalCentavos] equally among [participantUids].

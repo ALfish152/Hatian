@@ -8,7 +8,9 @@ import '../models/settlement.dart';
 import '../services/app_failure.dart';
 import '../services/expense_service.dart';
 import '../services/firestore_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/balance_calculator.dart';
+import '../widgets/hatian_card.dart';
 import '../widgets/settlement_list.dart';
 import 'add_expense_screen.dart';
 import 'settle_up_dialog.dart';
@@ -202,37 +204,271 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     );
   }
 
+  Widget _sectionTitle(String title) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Text(
+        title,
+        style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+      ),
+    );
+  }
+
   Widget _buildExpensesTab(BuildContext context, List<Expense> expenses) {
+    final hc = context.hc;
     if (expenses.isEmpty) {
-      return const Center(
-        child: Text('No expenses yet. Tap "Add Expense" to start splitting!'),
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.receipt_long_rounded, size: 44, color: hc.muted),
+              const SizedBox(height: 12),
+              const Text(
+                'No expenses yet',
+                style: TextStyle(fontWeight: FontWeight.w800, fontSize: 17),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                'Tap "Add Expense" to start splitting.',
+                style: TextStyle(color: hc.muted),
+              ),
+            ],
+          ),
+        ),
       );
     }
 
-    return ListView.separated(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+    return ListView.builder(
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       itemCount: expenses.length,
-      separatorBuilder: (_, _) => const SizedBox(height: 8),
       itemBuilder: (context, index) {
         final exp = expenses[index];
         final yourShare = exp.splits[widget.currentUserUid] ?? 0;
+        final youPaid = exp.paidByUid == widget.currentUserUid;
+        final payer = youPaid ? 'You paid' : 'Paid by ${_nameFor(exp.paidByUid)}';
 
-        return Card(
-          child: ListTile(
-            leading: const CircleAvatar(child: Icon(Icons.receipt_long)),
-            title: Text(exp.title),
-            subtitle: Text(
-              'Paid by ${_nameFor(exp.paidByUid)} • Your share: ${BalanceCalculator.formatCentavos(yourShare)}',
-            ),
-            trailing: Text(
-              BalanceCalculator.formatCentavos(exp.totalCentavos),
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: FontWeight.bold,
+        return HatianCard(
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: hc.mint,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(Icons.receipt_long_rounded, color: hc.onMint),
               ),
-            ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      exp.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 3),
+                    Text(
+                      '$payer • Your share ${BalanceCalculator.formatCentavos(yourShare)}',
+                      style: TextStyle(color: hc.muted, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 8),
+              Text(
+                BalanceCalculator.formatCentavos(exp.totalCentavos),
+                style: const TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 16,
+                ),
+              ),
+            ],
           ),
         );
       },
+    );
+  }
+
+  Widget _buildHero(
+      BuildContext context,
+      Group group,
+      int myNet,
+      List<RepaymentSuggestion> suggestions,
+      List<Settlement> settlements,
+      ) {
+    final hc = context.hc;
+    final owed = myNet > 0;
+    final owes = myNet < 0;
+    final label = owed
+        ? 'You are owed'
+        : owes
+        ? 'You owe'
+        : 'You are all settled up';
+    final amountColor = owes ? const Color(0xFFFFA08F) : hc.heroAccent;
+    final count = group.memberIds.length;
+
+    // Repayments you still have to make (not already marked as paid).
+    final toPay = suggestions
+        .where(
+          (s) =>
+      s.fromUid == widget.currentUserUid &&
+          !settlements.any(
+                (p) =>
+            p.isPending &&
+                p.fromUid == s.fromUid &&
+                p.toUid == s.toUid,
+          ),
+    )
+        .toList();
+    final awaitingYou = settlements
+        .where((p) => p.isPending && p.toUid == widget.currentUserUid)
+        .length;
+
+    return Container(
+      padding: const EdgeInsets.all(22),
+      decoration: BoxDecoration(
+        color: hc.hero,
+        borderRadius: BorderRadius.circular(26),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: hc.onHero,
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          const SizedBox(height: 6),
+          Text(
+            BalanceCalculator.formatCentavos(myNet.abs()),
+            style: TextStyle(
+              color: amountColor,
+              fontSize: 40,
+              fontWeight: FontWeight.w800,
+              height: 1.1,
+            ),
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '${group.name} • $count ${count == 1 ? 'member' : 'members'}',
+            style: TextStyle(color: hc.onHero, fontSize: 13),
+          ),
+          if (toPay.isNotEmpty) ...[
+            const SizedBox(height: 16),
+            FilledButton.icon(
+              onPressed: () => showSettleUpDialog(
+                context,
+                group: group,
+                suggestion: toPay.first,
+                profiles: _profiles,
+                expenseService: _expenseService,
+              ),
+              style: FilledButton.styleFrom(
+                backgroundColor: hc.heroAccent,
+                foregroundColor: AppColors.deepForest,
+                minimumSize: const Size.fromHeight(48),
+              ),
+              icon: const Icon(Icons.payments_rounded, size: 20),
+              label: Text(
+                'Settle ${BalanceCalculator.formatCentavos(toPay.first.amountCentavos)} with ${_nameFor(toPay.first.toUid)}',
+              ),
+            ),
+            if (toPay.length > 1)
+              Padding(
+                padding: const EdgeInsets.only(top: 8),
+                child: Text(
+                  '+${toPay.length - 1} more below',
+                  style: TextStyle(color: hc.onHero, fontSize: 13),
+                ),
+              ),
+          ],
+          if (awaitingYou > 0) ...[
+            const SizedBox(height: 14),
+            Row(
+              children: [
+                Icon(
+                  Icons.hourglass_top_rounded,
+                  size: 16,
+                  color: hc.heroAccent,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    awaitingYou == 1
+                        ? '1 payment is waiting for your confirmation'
+                        : '$awaitingYou payments are waiting for your confirmation',
+                    style: TextStyle(color: hc.onHero, fontSize: 13),
+                  ),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildRepaymentCard(
+      BuildContext context,
+      Group group,
+      RepaymentSuggestion s,
+      List<Settlement> settlements,
+      ) {
+    final hc = context.hc;
+    final isYouDebtor = s.fromUid == widget.currentUserUid;
+    final isYouCreditor = s.toUid == widget.currentUserUid;
+    final amountColor = isYouDebtor
+        ? hc.negative
+        : isYouCreditor
+        ? hc.positive
+        : null;
+    final action = _settleAction(context, group, s, settlements);
+
+    return HatianCard(
+      child: Row(
+        children: [
+          HatianAvatar(name: _profiles[s.fromUid]?.name ?? ''),
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
+            child: Icon(Icons.arrow_forward_rounded, size: 16, color: hc.muted),
+          ),
+          HatianAvatar(name: _profiles[s.toUid]?.name ?? ''),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${_nameFor(s.fromUid)} pays ${_nameFor(s.toUid)}',
+                  style: const TextStyle(fontWeight: FontWeight.w700),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  BalanceCalculator.formatCentavos(s.amountCentavos),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 18,
+                    color: amountColor,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (action != null) ...[const SizedBox(width: 8), action],
+        ],
+      ),
     );
   }
 
@@ -243,78 +479,71 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
       List<RepaymentSuggestion> suggestions,
       List<Settlement> settlements,
       ) {
-    final theme = Theme.of(context);
+    final hc = context.hc;
+    final myNet = netBalances[widget.currentUserUid] ?? 0;
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
-        Text('Suggested Repayments', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
+        _buildHero(context, group, myNet, suggestions, settlements),
+        const SizedBox(height: 24),
+        _sectionTitle('Suggested repayments'),
         if (suggestions.isEmpty)
-          const Card(
-            child: Padding(
-              padding: EdgeInsets.all(16),
-              child: Text('All settled up! Nobody owes anything right now.'),
+          HatianCard(
+            child: Row(
+              children: [
+                Icon(Icons.check_circle_rounded, color: hc.positive),
+                const SizedBox(width: 12),
+                const Expanded(
+                  child: Text('All settled up! Nobody owes anything right now.'),
+                ),
+              ],
             ),
           )
         else
-          ...suggestions.map((s) {
-            final isYouDebtor = s.fromUid == widget.currentUserUid;
-            return Card(
-              child: ListTile(
-                leading: Icon(
-                  Icons.swap_horiz,
-                  color: isYouDebtor
-                      ? theme.colorScheme.error
-                      : Colors.green.shade700,
-                ),
-                title: Text('${_nameFor(s.fromUid)} pays ${_nameFor(s.toUid)}'),
-                subtitle: Text(
-                  BalanceCalculator.formatCentavos(s.amountCentavos),
-                  style: theme.textTheme.titleSmall?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                trailing: _settleAction(context, group, s, settlements),
-              ),
-            );
-          }),
-        const SizedBox(height: 20),
-        Text('Payments', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
+          ...suggestions.map(
+                (s) => _buildRepaymentCard(context, group, s, settlements),
+          ),
+        const SizedBox(height: 14),
+        _sectionTitle('Payments'),
         SettlementList(
           settlements: settlements,
           currentUserUid: widget.currentUserUid,
           nameFor: _nameFor,
           onConfirm: _confirmSettlement,
         ),
-        const SizedBox(height: 20),
-        Text('Net Balances', style: theme.textTheme.titleMedium),
-        const SizedBox(height: 8),
+        const SizedBox(height: 14),
+        _sectionTitle('Net balances'),
         ...group.memberIds.map((uid) {
           final balance = netBalances[uid] ?? 0;
-          final isPositive = balance > 0;
-          final isNegative = balance < 0;
-          final statusText = isPositive
+          final color = balance > 0
+              ? hc.positive
+              : balance < 0
+              ? hc.negative
+              : hc.muted;
+          final statusText = balance > 0
               ? 'Is owed ${BalanceCalculator.formatCentavos(balance)}'
-              : isNegative
+              : balance < 0
               ? 'Owes ${BalanceCalculator.formatCentavos(-balance)}'
               : 'Settled';
 
-          return Card(
-            child: ListTile(
-              title: Text(_nameFor(uid)),
-              trailing: Text(
-                statusText,
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  color: isPositive
-                      ? Colors.green.shade700
-                      : isNegative
-                      ? theme.colorScheme.error
-                      : theme.colorScheme.onSurfaceVariant,
+          return HatianCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                HatianAvatar(name: _profiles[uid]?.name ?? '', size: 36),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    _nameFor(uid),
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                 ),
-              ),
+                Text(
+                  statusText,
+                  style: TextStyle(fontWeight: FontWeight.w700, color: color),
+                ),
+              ],
             ),
           );
         }),
@@ -322,7 +551,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     );
   }
 
-  /// Settle button for the debtor, "Pending" chip once they marked it paid.
+  /// Settle button for the debtor, "Pending" pill once they marked it paid.
   Widget? _settleAction(
       BuildContext context,
       Group group,
@@ -332,7 +561,12 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
     final hasPending = settlements.any(
           (p) => p.isPending && p.fromUid == s.fromUid && p.toUid == s.toUid,
     );
-    if (hasPending) return const Chip(label: Text('Pending'));
+    if (hasPending) {
+      return HatianPill(
+        label: 'Pending',
+        color: hatianPendingColor(context),
+      );
+    }
 
     // Only the debtor marks a repayment as paid.
     if (s.fromUid != widget.currentUserUid) return null;
@@ -358,6 +592,28 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
 
   Future<void> _confirmSettlement(Settlement settlement) async {
     final messenger = ScaffoldMessenger.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirm payment?'),
+        content: Text(
+          'Did you receive ${BalanceCalculator.formatCentavos(settlement.amountCentavos)} '
+              'from ${_nameFor(settlement.fromUid)} via ${settlement.method}?\n\n'
+              'Once confirmed, balances update and this cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+            child: const Text('Not yet'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+            child: const Text('Yes, I received it'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true) return;
     try {
       await _expenseService.confirmSettlement(settlement.id);
       messenger.showSnackBar(
@@ -369,43 +625,87 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
   }
 
   Widget _buildMembersTab(BuildContext context, Group group) {
+    final hc = context.hc;
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 88),
+      padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
       children: [
-        Card(
-          child: ListTile(
-            leading: const Icon(Icons.vpn_key),
-            title: Text('Invite Code: ${group.inviteCode}'),
-            subtitle: const Text('Share this 6-character code to invite others'),
-            trailing: IconButton(
-              icon: const Icon(Icons.copy),
-              onPressed: () {
-                Clipboard.setData(ClipboardData(text: group.inviteCode));
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Invite code copied!')),
-                );
-              },
-            ),
+        HatianCard(
+          margin: const EdgeInsets.only(bottom: 20),
+          child: Row(
+            children: [
+              Container(
+                width: 44,
+                height: 44,
+                decoration: BoxDecoration(
+                  color: hc.mint,
+                  borderRadius: BorderRadius.circular(14),
+                ),
+                child: Icon(Icons.vpn_key_rounded, color: hc.onMint),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Invite code ${group.inviteCode}',
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 16,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Share this 6-character code to invite others',
+                      style: TextStyle(color: hc.muted, fontSize: 13),
+                    ),
+                  ],
+                ),
+              ),
+              IconButton(
+                tooltip: 'Copy invite code',
+                icon: const Icon(Icons.copy_rounded),
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: group.inviteCode));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Invite code copied!')),
+                  );
+                },
+              ),
+            ],
           ),
         ),
-        const SizedBox(height: 12),
+        _sectionTitle('Members'),
         ...group.memberIds.map((uid) {
           final profile = _profiles[uid];
           final paymentNote = profile?.paymentNote ?? '';
-          return Card(
-            child: ListTile(
-              leading: CircleAvatar(
-                child: Text((profile?.name ?? 'M')[0].toUpperCase()),
-              ),
-              title: Text(_nameFor(uid)),
-              subtitle: Text(
-                paymentNote.isNotEmpty
-                    ? 'Payment: $paymentNote'
-                    : 'No payment note set',
-              ),
-              trailing: uid == group.createdBy
-                  ? const Chip(label: Text('Owner'))
-                  : null,
+          return HatianCard(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            child: Row(
+              children: [
+                HatianAvatar(name: profile?.name ?? ''),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _nameFor(uid),
+                        style: const TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        paymentNote.isNotEmpty
+                            ? 'Payment: $paymentNote'
+                            : 'No payment note set',
+                        style: TextStyle(color: hc.muted, fontSize: 13),
+                      ),
+                    ],
+                  ),
+                ),
+                if (uid == group.createdBy)
+                  HatianPill(label: 'Owner', color: hc.onMint),
+              ],
             ),
           );
         }),

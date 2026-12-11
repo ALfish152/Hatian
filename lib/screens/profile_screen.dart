@@ -6,6 +6,7 @@ import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/hatian_mark.dart';
+import '../widgets/theme_mode_picker.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({
@@ -153,7 +154,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
                     icon: Icons.person_add_alt_1_rounded,
                     title: 'Finishing your profile',
                     message:
-                        'Your Hatian account is ready. Save your profile details to continue.',
+                    'Your Hatian account is ready. Save your profile details to continue.',
                     actionLabel: _busy ? 'Saving…' : 'Set up profile',
                     onAction: _busy ? null : _createMissingProfile,
                   );
@@ -175,7 +176,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         Container(
           padding: const EdgeInsets.all(28),
           decoration: BoxDecoration(
-            color: AppColors.forest,
+            color: context.hc.hero,
             borderRadius: BorderRadius.circular(28),
           ),
           child: Stack(
@@ -219,10 +220,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Text(
                     profile.name,
                     style: Theme.of(context).textTheme.headlineSmall?.copyWith(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -.4,
-                        ),
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.4,
+                    ),
                   ),
                   const SizedBox(height: 6),
                   Text(
@@ -264,18 +265,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   Text(
                     'PAYMENT DETAILS',
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                          color: AppColors.muted,
-                          letterSpacing: 1.3,
-                          fontWeight: FontWeight.w800,
-                        ),
+                      color: context.hc.muted,
+                      letterSpacing: 1.3,
+                      fontWeight: FontWeight.w800,
+                    ),
                   ),
                   const SizedBox(height: 8),
                   Text(
                     'Make settling up simple.',
                     style: Theme.of(context).textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w800,
-                          letterSpacing: -.4,
-                        ),
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: -.4,
+                    ),
                   ),
                 ],
               ),
@@ -296,9 +297,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
           child: Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: context.hc.card,
               borderRadius: BorderRadius.circular(22),
-              border: Border.all(color: AppColors.line),
+              border: Border.all(color: context.hc.line),
             ),
             child: Row(
               children: [
@@ -306,52 +307,71 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   width: 44,
                   height: 44,
                   decoration: BoxDecoration(
-                    color: AppColors.mint,
+                    color: context.hc.mint,
                     borderRadius: BorderRadius.circular(14),
                   ),
-                  child: const Icon(Icons.account_balance_wallet_outlined, color: AppColors.forest),
+                  child: Icon(Icons.account_balance_wallet_outlined, color: context.hc.onMint),
                 ),
                 const SizedBox(width: 14),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
+                      Text(
                         'Payment note / handle',
-                        style: TextStyle(color: AppColors.muted, fontSize: 12),
+                        style: TextStyle(color: context.hc.muted, fontSize: 12),
                       ),
                       const SizedBox(height: 4),
                       Text(
                         profile.paymentNote.isEmpty ? 'Add GCash or preferred method' : profile.paymentNote,
                         style: TextStyle(
-                          color: profile.paymentNote.isEmpty ? AppColors.muted : AppColors.ink,
+                          color: profile.paymentNote.isEmpty ? context.hc.muted : Theme.of(context).colorScheme.onSurface,
                           fontWeight: profile.paymentNote.isEmpty ? FontWeight.w500 : FontWeight.w700,
                         ),
                       ),
                     ],
                   ),
                 ),
-                const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+                Icon(Icons.chevron_right_rounded, color: context.hc.muted),
               ],
             ),
           ),
         ),
+        const SizedBox(height: 28),
+        Text(
+          'Appearance',
+          style: Theme.of(context).textTheme.titleLarge?.copyWith(
+            fontWeight: FontWeight.w800,
+            letterSpacing: -.4,
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Choose how Hatian looks on your phone.',
+          style: TextStyle(color: context.hc.muted, fontSize: 13),
+        ),
+        const SizedBox(height: 14),
+        const ThemeModePicker(),
         const SizedBox(height: 24),
         Container(
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: AppColors.mint,
+            color: context.hc.mint,
             borderRadius: BorderRadius.circular(20),
           ),
-          child: const Row(
+          child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(Icons.lock_outline_rounded, color: AppColors.forest, size: 19),
-              SizedBox(width: 12),
+              Icon(Icons.lock_outline_rounded, color: context.hc.onMint, size: 19),
+              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   'Your payment note is stored with your profile. Hatian never connects to your bank.',
-                  style: TextStyle(color: AppColors.deepForest, height: 1.45, fontSize: 13),
+                  style: TextStyle(
+                    color: Theme.of(context).colorScheme.onSurface,
+                    height: 1.45,
+                    fontSize: 13,
+                  ),
                 ),
               ),
             ],
@@ -389,14 +409,14 @@ class _ProfileStateCard extends StatelessWidget {
         child: Container(
           padding: const EdgeInsets.all(28),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: context.hc.card,
             borderRadius: BorderRadius.circular(26),
-            border: Border.all(color: AppColors.line),
+            border: Border.all(color: context.hc.line),
           ),
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              Icon(icon, size: 38, color: AppColors.forest),
+              Icon(icon, size: 38, color: context.hc.onMint),
               const SizedBox(height: 16),
               Text(title, style: Theme.of(context).textTheme.titleLarge),
               const SizedBox(height: 8),
@@ -443,9 +463,9 @@ class _PaymentNoteSheetState extends State<_PaymentNoteSheet> {
       padding: EdgeInsets.only(bottom: MediaQuery.viewInsetsOf(context).bottom),
       child: Container(
         padding: const EdgeInsets.fromLTRB(24, 13, 24, 28),
-        decoration: const BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+        decoration: BoxDecoration(
+          color: context.hc.card,
+          borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
         ),
         child: SafeArea(
           top: false,
@@ -458,7 +478,7 @@ class _PaymentNoteSheetState extends State<_PaymentNoteSheet> {
                   width: 42,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: AppColors.line,
+                    color: context.hc.line,
                     borderRadius: BorderRadius.circular(4),
                   ),
                 ),
@@ -469,9 +489,9 @@ class _PaymentNoteSheetState extends State<_PaymentNoteSheet> {
                 style: Theme.of(context).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
               ),
               const SizedBox(height: 8),
-              const Text(
+              Text(
                 'Add a GCash number or preferred payment method. Leave blank if you prefer.',
-                style: TextStyle(color: AppColors.muted, height: 1.4),
+                style: TextStyle(color: context.hc.muted, height: 1.4),
               ),
               const SizedBox(height: 18),
               TextField(

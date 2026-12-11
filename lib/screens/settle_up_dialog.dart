@@ -112,6 +112,14 @@ class _SettleUpDialogState extends State<SettleUpDialog> {
                 for (final method in Settlement.methods)
                   ChoiceChip(
                     label: Text(method),
+                    showCheckmark: false,
+                    selectedColor: Theme.of(context).colorScheme.primary,
+                    labelStyle: TextStyle(
+                      fontWeight: FontWeight.w700,
+                      color: _method == method
+                          ? Theme.of(context).colorScheme.onPrimary
+                          : null,
+                    ),
                     selected: _method == method,
                     onSelected: _saving
                         ? null

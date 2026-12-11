@@ -5,6 +5,7 @@ import '../models/group.dart';
 import '../services/auth_service.dart';
 import '../services/firestore_service.dart';
 import '../theme/app_theme.dart';
+import '../widgets/group_balance_badge.dart';
 import '../widgets/group_dialogs.dart';
 import '../widgets/hatian_mark.dart';
 import 'profile_screen.dart';
@@ -133,7 +134,7 @@ class _HomeGroupsScreenState extends State<HomeGroupsScreen> {
                     Text(
                       'YOUR GROUPS',
                       style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                        color: AppColors.muted,
+                        color: context.hc.muted,
                         letterSpacing: 1.3,
                         fontWeight: FontWeight.w800,
                       ),
@@ -143,9 +144,9 @@ class _HomeGroupsScreenState extends State<HomeGroupsScreen> {
                       'Hi, $firstName.',
                       style: Theme.of(context).textTheme.headlineSmall
                           ?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            letterSpacing: -.4,
-                          ),
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: -.4,
+                      ),
                     ),
                     const SizedBox(height: 18),
                     Row(
@@ -171,8 +172,8 @@ class _HomeGroupsScreenState extends State<HomeGroupsScreen> {
                             onPressed: _joinGroup,
                             style: OutlinedButton.styleFrom(
                               minimumSize: const Size.fromHeight(50),
-                              foregroundColor: AppColors.forest,
-                              side: const BorderSide(color: AppColors.line),
+                              foregroundColor: Theme.of(context).colorScheme.primary,
+                              side: BorderSide(color: context.hc.line),
                               shape: RoundedRectangleBorder(
                                 borderRadius: BorderRadius.circular(16),
                               ),
@@ -222,13 +223,17 @@ class _HomeGroupsScreenState extends State<HomeGroupsScreen> {
           icon: Icons.groups_2_outlined,
           title: 'No groups yet',
           message:
-              'Create a group for your roommates, barkada, or family, or join one with an invite code.',
+          'Create a group for your roommates, barkada, or family, or join one with an invite code.',
         ),
       ];
     }
     return [
       for (final group in groups) ...[
-        _GroupCard(group: group, onTap: () => _openGroup(group)),
+        _GroupCard(
+          group: group,
+          currentUserUid: widget.user.uid,
+          onTap: () => _openGroup(group),
+        ),
         const SizedBox(height: 12),
       ],
     ];
@@ -236,9 +241,14 @@ class _HomeGroupsScreenState extends State<HomeGroupsScreen> {
 }
 
 class _GroupCard extends StatelessWidget {
-  const _GroupCard({required this.group, required this.onTap});
+  const _GroupCard({
+    required this.group,
+    required this.currentUserUid,
+    required this.onTap,
+  });
 
   final Group group;
+  final String currentUserUid;
   final VoidCallback onTap;
 
   @override
@@ -248,10 +258,10 @@ class _GroupCard extends StatelessWidget {
         ? '?'
         : group.name.trim()[0].toUpperCase();
     return Material(
-      color: Colors.white,
+      color: context.hc.card,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(22),
-        side: const BorderSide(color: AppColors.line),
+        side: BorderSide(color: context.hc.line),
       ),
       child: InkWell(
         key: Key('groups.card.${group.id}'),
@@ -266,13 +276,13 @@ class _GroupCard extends StatelessWidget {
                 height: 48,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppColors.mint,
+                  color: context.hc.mint,
                   borderRadius: BorderRadius.circular(15),
                 ),
                 child: Text(
                   initial,
-                  style: const TextStyle(
-                    color: AppColors.forest,
+                  style: TextStyle(
+                    color: context.hc.onMint,
                     fontSize: 19,
                     fontWeight: FontWeight.w800,
                   ),
@@ -295,15 +305,19 @@ class _GroupCard extends StatelessWidget {
                     const SizedBox(height: 4),
                     Text(
                       '$count ${count == 1 ? 'member' : 'members'}  ·  Code ${group.inviteCode}',
-                      style: const TextStyle(
-                        color: AppColors.muted,
+                      style: TextStyle(
+                        color: context.hc.muted,
                         fontSize: 13,
                       ),
+                    ),
+                    GroupBalanceBadge(
+                      group: group,
+                      currentUserUid: currentUserUid,
                     ),
                   ],
                 ),
               ),
-              const Icon(Icons.chevron_right_rounded, color: AppColors.muted),
+              Icon(Icons.chevron_right_rounded, color: context.hc.muted),
             ],
           ),
         ),
@@ -332,13 +346,13 @@ class _StateCard extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(28),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: context.hc.card,
         borderRadius: BorderRadius.circular(26),
-        border: Border.all(color: AppColors.line),
+        border: Border.all(color: context.hc.line),
       ),
       child: Column(
         children: [
-          Icon(icon, size: 38, color: AppColors.forest),
+          Icon(icon, size: 38, color: context.hc.onMint),
           const SizedBox(height: 16),
           Text(title, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),

@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'models/app_user.dart';
 import 'screens/auth_screen.dart';
-import 'screens/home_groups_screen.dart';
+import 'screens/main_shell.dart';
 import 'services/auth_service.dart';
 import 'services/firestore_service.dart';
 import 'theme/app_theme.dart';
@@ -24,28 +24,33 @@ class HatianApp extends StatelessWidget {
   Widget build(BuildContext context) {
     final auth = authService ?? FirebaseAuthService();
     final profiles = firestoreService ?? FirestoreService();
-    return MaterialApp(
-      title: 'Hatian',
-      debugShowCheckedModeBanner: false,
-      theme: AppTheme.light,
-      home: StreamBuilder<AppUser?>(
-        stream: auth.authStateChanges,
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return _AuthStreamError(error: snapshot.error.toString());
-          }
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return const _LaunchScreen();
-          }
-          final user = snapshot.data;
-          if (user == null) return AuthScreen(authService: auth);
-          return HomeGroupsScreen(
-            user: user,
-            authService: auth,
-            profileService: profiles,
-            groupService: groupService ?? _defaultGroupService(profiles),
-          );
-        },
+    return ValueListenableBuilder<ThemeMode>(
+      valueListenable: themeModeNotifier,
+      builder: (context, mode, _) => MaterialApp(
+        title: 'Hatian',
+        debugShowCheckedModeBanner: false,
+        theme: AppTheme.light,
+        darkTheme: AppTheme.dark,
+        themeMode: mode,
+        home: StreamBuilder<AppUser?>(
+          stream: auth.authStateChanges,
+          builder: (context, snapshot) {
+            if (snapshot.hasError) {
+              return _AuthStreamError(error: snapshot.error.toString());
+            }
+            if (snapshot.connectionState == ConnectionState.waiting) {
+              return const _LaunchScreen();
+            }
+            final user = snapshot.data;
+            if (user == null) return AuthScreen(authService: auth);
+            return MainShell(
+              user: user,
+              authService: auth,
+              profileService: profiles,
+              groupService: groupService ?? _defaultGroupService(profiles),
+            );
+          },
+        ),
       ),
     );
   }
