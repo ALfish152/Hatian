@@ -9,26 +9,6 @@
 
 Hatian lets people create private spending groups, add shared expenses, split costs equally or with custom amounts, and record repayments. It keeps monetary values in **integer centavos** and displays them in Philippine pesos (`₱`), avoiding floating-point rounding errors.
 
-## Table of contents
-
-- [What you can do](#what-you-can-do)
-- [How it works](#how-it-works)
-- [Screenshots](#screenshots)
-- [Tech stack](#tech-stack)
-- [Getting started](#getting-started)
-- [Firebase setup](#firebase-setup)
-- [Running the app](#running-the-app)
-- [Testing and quality checks](#testing-and-quality-checks)
-- [Project structure](#project-structure)
-- [Firestore data model](#firestore-data-model)
-- [Security and money handling](#security-and-money-handling)
-- [Building an APK](#building-an-apk)
-- [Troubleshooting](#troubleshooting)
-- [Contributors](#contributors)
-- [Contributing](#contributing)
-
-## What you can do
-
 ### Accounts and profiles
 
 - Register and sign in with email and password.
