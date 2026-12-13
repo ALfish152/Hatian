@@ -1,74 +1,396 @@
 # Hatian
 
-Hatian is a Flutter app for friends, roommates, classmates, and families to record shared expenses, see who owes whom, and keep track of repayments. It is designed for PHP and local payment methods without connecting to a bank.
+**Simple shared-expense tracking for friends, housemates, classmates, and families.**
 
-## Current sprint status
+[![Flutter](https://img.shields.io/badge/Flutter-3.x-02569B?logo=flutter&logoColor=white)](https://flutter.dev/)
+[![Dart](https://img.shields.io/badge/Dart-3.13+-0175C2?logo=dart&logoColor=white)](https://dart.dev/)
+[![Firebase](https://img.shields.io/badge/Firebase-Auth%20%2B%20Firestore-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com/)
+[![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Web-2B6CB0)](https://github.com/ALfish152/Hatian)
 
-**Member 1 — Auth & UI Lead:** email/password registration and sign-in, password reset, a live user profile, and editable payment notes/handles are implemented. The profile uses the shared Firestore contract at `users/{uid}`.
+Hatian lets people create private spending groups, add shared expenses, split costs equally or with custom amounts, and record repayments. It keeps monetary values in **integer centavos** and displays them in Philippine pesos (`₱`), avoiding floating-point rounding errors.
 
-**Member 2 — Backend & Groups Lead:** the My Groups home, create group (auto-generated 6-character invite code), join by invite code, and the group member list are implemented on top of the shared `groups` contract. Signing in now opens the groups home; the profile is reached from the avatar in its app bar.
+## Table of contents
 
-The remaining team-owned files are still implementation placeholders (Members 3 and 4).
+- [What you can do](#what-you-can-do)
+- [How it works](#how-it-works)
+- [Screenshots](#screenshots)
+- [Tech stack](#tech-stack)
+- [Getting started](#getting-started)
+- [Firebase setup](#firebase-setup)
+- [Running the app](#running-the-app)
+- [Testing and quality checks](#testing-and-quality-checks)
+- [Project structure](#project-structure)
+- [Firestore data model](#firestore-data-model)
+- [Security and money handling](#security-and-money-handling)
+- [Building an APK](#building-an-apk)
+- [Troubleshooting](#troubleshooting)
+- [Contributors](#contributors)
+- [Contributing](#contributing)
 
-## Stack
+## What you can do
 
-- Flutter and Dart; Android is the sprint target.
-- Firebase Authentication (email/password) and Cloud Firestore.
-- Material 3. Dependencies are limited to `firebase_core`, `firebase_auth`, `cloud_firestore`, and `intl` (plus Flutter's SDK and lint/test tooling).
+### Accounts and profiles
+
+- Register and sign in with email and password.
+- Reset a forgotten password through Firebase.
+- Use a live profile backed by `users/{uid}`.
+- Store a short payment note, such as a GCash or Maya handle.
+- Choose light or dark theme.
+
+### Groups
+
+- Create a group for roommates, a barkada, a family, or a class.
+- Generate an easy-to-read six-character invite code.
+- Join another person's group with an invite code.
+- View every group you belong to.
+- Copy an invite code directly from a group.
+- See group members and their stored payment notes.
+
+### Expenses and balances
+
+- Add a named expense and choose who paid.
+- Split an expense equally across selected members.
+- Use custom split amounts when shares are not equal.
+- Store totals and shares in centavos, with Philippine peso formatting.
+- Open separate Expenses, Balances, and Members tabs.
+- Simplify debts into repayment suggestions.
+- Record a repayment method and optional reference note.
+- Mark a payment as pending and allow the recipient to confirm it.
+- Count only confirmed settlements toward balances.
+- Browse expenses and repayments in an activity feed.
+
+## How it works
+
+1. **Create an account.** Firebase Authentication creates the account, and Hatian creates a matching Firestore profile.
+2. **Create or join a group.** A creator receives a unique six-character invite code. Members join by entering that code.
+3. **Add an expense.** Hatian records the payer, total, participants, and individual shares.
+4. **Review balances.** The app calculates each member's net position:
+   - positive: the member is owed money
+   - negative: the member owes money
+5. **Settle a debt.** The payer marks a repayment as pending. The recipient confirms it after receiving the payment.
+6. **Watch balances update.** Only confirmed settlements change the displayed net balances.
+
+Payment methods can include Cash, GCash, Maya, Bank Transfer, and any other method included in the app's settlement model.
+
+## Screenshots
+
+The project does not currently contain a dedicated screenshot asset or demo GIF. To preview the UI:
+
+```powershell
+flutter run --dart-define-from-file=firebase.env.json
+```
+
+## Tech stack
+
+| Area | Technology |
+| --- | --- |
+| UI framework | [Flutter](https://flutter.dev/) |
+| Language | [Dart](https://dart.dev/) |
+| Authentication | [Firebase Authentication](https://firebase.google.com/docs/auth) |
+| Database | [Cloud Firestore](https://firebase.google.com/docs/firestore) |
+| Design | Material 3, light and dark themes |
+| Target | Android first, with web support |
+| Major packages | `firebase_core`, `firebase_auth`, `cloud_firestore`, `intl` |
+
+The app deliberately avoids a backend service of its own: authentication and live Firestore streams are handled by Firebase.
+
+## Getting started
+
+### Prerequisites
+
+- [Flutter SDK](https://docs.flutter.dev/get-started/install) with a working `flutter` command
+- Dart SDK included with Flutter
+- Android Studio or Android command-line tools for Android builds
+- A Firebase project
+- An Android device/emulator or Chrome for web development
+
+### 1. Clone the repository
+
+```powershell
+git clone https://github.com/ALfish152/Hatian.git
+cd Hatian
+```
+
+### 2. Install dependencies
+
+```powershell
+flutter pub get
+```
+
+### 3. Configure Firebase
+
+Follow [Firebase setup](#firebase-setup), then run the app.
 
 ## Firebase setup
 
-The configured Firebase project is `hatian-385a5` on the Spark plan. Its Android app package is `com.hatian.hatian`, Email/Password sign-in is enabled, and Cloud Firestore is provisioned in `asia-southeast1` (Singapore) with the rules in `firestore.rules` published.
+> Hatian needs a Firebase project. It will not silently fall back to fake authentication or local demo data when Firebase configuration is missing.
 
-1. In [Firebase Console](https://console.firebase.google.com/), open project `hatian-385a5` or create a separate project on the free Spark plan. Add an **Android app** with package name `com.hatian.hatian`, then download its `google-services.json`.
-2. From the project overview, open **Authentication → Sign-in method** and enable **Email/Password**.
-3. Open **Firestore Database → Rules** and publish the contents of `firestore.rules`. Profiles can be written only by their owner; any signed-in person can read a single profile by uid (needed to show group members' names and payment notes) but cannot list or search profiles. Groups are readable by members, creatable only with a valid shape, and a non-member may only add themselves to `memberIds`.
-4. From the project overview, open **Project settings → General → Your apps → Android app** and download `google-services.json`. Copy it to the project folder or keep its downloaded location, then run:
+### Android configuration
+
+1. Open the [Firebase Console](https://console.firebase.google.com/) and create or select a project.
+2. Add an Android app with the package name:
+
+   ```text
+   com.hatian.hatian
+   ```
+
+3. Download `google-services.json`.
+4. In **Authentication -> Sign-in method**, enable **Email/Password**.
+5. Create a [Cloud Firestore](https://console.firebase.google.com/project/_/firestore) database in your preferred region.
+6. Publish the rules from [`firestore.rules`](./firestore.rules).
+7. Import the Android app configuration:
 
    ```powershell
    .\tool\configure_firebase.ps1 -GoogleServicesPath "C:\path\to\google-services.json"
    ```
 
-   The importer checks that the JSON belongs to `com.hatian.hatian`, writes `firebase.env.json`, and does not print the API key. It refuses to overwrite an existing config unless you explicitly add `-Force`. Keep `google-services.json` and `firebase.env.json` local.
-5. Build an installable release APK:
+   The importer:
 
-   ```powershell
-   flutter pub get
-   flutter build apk --release --dart-define-from-file=firebase.env.json
-   ```
+   - verifies the Android package is `com.hatian.hatian`
+   - creates `firebase.env.json` in the project root
+   - refuses to overwrite existing configuration unless `-Force` is supplied
+   - never prints the API key to the terminal
 
-   The APK is `build\app\outputs\flutter-apk\app-release.apk`. The current Android release build uses the debug signing key for sprint testing; replace that signing configuration with your own private release keystore before publishing to an app store. For local development, use `flutter run --dart-define-from-file=firebase.env.json`.
+To replace an existing local configuration:
 
-Firebase client configuration is included in the app at build time; it is not a service-account credential. Never put service-account keys or private credentials in the app. The importer creates Android configuration; for a web preview, register a separate Web app and supply that Web app's ID and auth domain.
+```powershell
+.\tool\configure_firebase.ps1 -GoogleServicesPath "C:\path\to\google-services.json" -Force
+```
 
-## Verify
+The generated file has this shape:
+
+```json
+{
+  "HATIAN_FIREBASE_API_KEY": "...",
+  "HATIAN_FIREBASE_APP_ID": "...",
+  "HATIAN_FIREBASE_MESSAGING_SENDER_ID": "...",
+  "HATIAN_FIREBASE_PROJECT_ID": "...",
+  "HATIAN_FIREBASE_AUTH_DOMAIN": "...",
+  "HATIAN_FIREBASE_STORAGE_BUCKET": "..."
+}
+```
+
+Keep `firebase.env.json` and `google-services.json` local. Both contain project configuration and are intended to be environment-specific. A Firebase web/API key identifies the Firebase project; it is not a service-account credential, but private service-account keys must never be placed in this app.
+
+### Web configuration
+
+For web, register a separate Firebase **Web app** and provide its configuration values in `firebase.env.json`. Firebase Auth domain configuration must also allow your local or deployed web hostname.
+
+## Running the app
+
+### Android
+
+```powershell
+flutter pub get
+flutter run --dart-define-from-file=firebase.env.json
+```
+
+### Web
+
+```powershell
+flutter run -d chrome --dart-define-from-file=firebase.env.json
+```
+
+If Chrome cannot start or is not detected, first run:
+
+```powershell
+flutter devices
+```
+
+If the app reports missing Firebase configuration, confirm that `firebase.env.json` exists and that all required values are populated.
+
+## Testing and quality checks
+
+Run static analysis:
 
 ```powershell
 flutter analyze
+```
+
+Run all tests:
+
+```powershell
 flutter test
 ```
 
-## Member 1 behavior and data contract
+Useful focused test commands:
 
-- Passwords must be at least 8 characters at registration and are confirmed before submission. Sign-in errors are shown in the UI; Firebase rate limiting remains enabled.
-- Password reset sends a Firebase email link.
-- A new account creates `users/{uid}` with exactly `uid`, `name`, `email`, and `paymentNote`. Profile changes update only `paymentNote`.
-- Firebase rules reject profile listing, unauthenticated access, and client-side deletion.
-- A Firebase configuration error is shown on screen with setup guidance; the app does not silently substitute local/demo authentication.
+```powershell
+flutter test test/balance_calculator_test.dart
+flutter test test/group_test.dart
+flutter test test/widget_test.dart
+```
 
-## Team file map
+The balance tests cover equal splitting, centavo remainders, net balances, and greedy debt simplification.
 
-- Member 1: `lib/screens/auth_screen.dart`, `lib/screens/profile_screen.dart`, theme, app bootstrap, and user profile/auth services.
-- Member 2: `lib/screens/home_groups_screen.dart`, `lib/widgets/group_dialogs.dart`, `lib/models/group.dart`, and the `GroupService` half of `lib/services/firestore_service.dart`.
-- Member 3 placeholder: `lib/screens/group_detail_screen.dart`, `lib/screens/add_expense_screen.dart`, `lib/utils/balance_calculator.dart`.
-- Member 4 placeholder: `lib/screens/settle_up_dialog.dart`, `lib/widgets/settlement_list.dart`.
+## Project structure
 
-The shared contract and future sprint rules are in the Hatian Sprint MVP & Team Alignment Plan. Do not store money values as `double`; persist currency in integer centavos.
+```text
+lib/
+|-- app.dart                 # App shell, theme state, and auth routing
+|-- firebase_config.dart     # Dart-define Firebase configuration
+|-- main.dart                # Firebase initialization and app startup
+|-- models/                  # AppUser, Group, Expense, and Settlement models
+|-- screens/                 # Authentication, home, groups, activity, and profile UI
+|-- services/                # Auth, Firestore, expense, and settlement services
+|-- utils/                   # Balance calculations and navigation helpers
+|-- widgets/                 # Reusable cards, dialogs, badges, and branding
+tool/
+|-- configure_firebase.ps1   # Imports Android Firebase configuration
+test/
+|-- balance_calculator_test.dart
+|-- group_test.dart
+|-- widget_test.dart
+android/                     # Android runner configuration
+web/                         # Flutter web runner
+firestore.rules              # Firestore authorization and data validation
+```
 
-## Member 2 behavior and data contract
+## Firestore data model
 
-- `groups/{id}` holds exactly `id`, `name`, `inviteCode`, `memberIds`, `createdBy`, `createdAt`. The creator is the first entry in `memberIds`.
-- Invite codes are 6 uppercase letters/digits (look-alikes such as O/0 and I/1 are never generated). The app checks that a code is unused before creating the group.
-- Joining looks the group up by code and adds the person with `arrayUnion` on `memberIds`; joining twice, a malformed code, or an unknown code show a friendly message.
-- "My groups" queries `memberIds arrayContains uid` and sorts on the device, so no composite index is needed.
-- Member 3: `GroupMembersList` and `InviteCodeCard` in `lib/widgets/group_dialogs.dart` are ready to reuse on the group detail screen. Replace the body of `_openGroup` in `home_groups_screen.dart` with a push to `GroupDetailScreen` when it exists.
+### `users/{uid}`
+
+```text
+uid         string
+name        string (2-80 characters)
+email       string
+paymentNote string (up to 120 characters)
+```
+
+Profiles may be read by signed-in users so members can display names and payment notes. Profile listing and deletion are blocked.
+
+### `groups/{groupId}`
+
+```text
+id          string
+name        string (2-40 characters)
+inviteCode  string (6 letters/numbers)
+memberIds   array<string>
+createdBy   uid
+createdAt   server timestamp
+```
+
+Invite codes exclude visually confusing characters such as `O/0` and `I/1`.
+
+### `expenses/{expenseId}`
+
+```text
+id            string
+groupId       string
+title         string
+totalCentavos integer
+paidByUid     uid
+splits        map<uid, centavos>
+createdAt     server timestamp
+```
+
+### `settlements/{settlementId}`
+
+```text
+id             string
+groupId        string
+fromUid        uid
+toUid          uid
+amountCentavos integer
+status         pending | settled
+method         string
+note           string
+createdAt      server timestamp
+```
+
+Settlement confirmation is intended for the member receiving the payment. Pending records do not alter balances until confirmed.
+
+## Security and money handling
+
+- Email/password authentication is required for protected data.
+- Firestore rules enforce profile ownership and group membership.
+- Profile collection listing and profile deletion are disabled.
+- Expense creation is restricted to group members.
+- Settlements must be positive integer-centavo amounts.
+- Only the intended recipient can confirm a pending settlement.
+- No bank connection or real-money transfer is performed.
+- Hatian can track and organize repayments, but it does not verify that a real transfer occurred.
+- Currency uses integer centavos, not `double`, for totals, shares, and balance calculations.
+
+The [Firestore rules](./firestore.rules) should be reviewed and tested whenever the data model changes.
+
+## Building an APK
+
+Debug or internal testing build:
+
+```powershell
+flutter build apk --debug --dart-define-from-file=firebase.env.json
+```
+
+Release build:
+
+```powershell
+flutter build apk --release --dart-define-from-file=firebase.env.json
+```
+
+The release APK will be written to:
+
+```text
+build\app\outputs\flutter-apk\app-release.apk
+```
+
+The current Android setup uses a debug signing configuration for development. Replace it with a private release keystore before publishing on Google Play.
+
+## Troubleshooting
+
+### Firebase setup error on launch
+
+Confirm that `firebase.env.json` exists and contains values from a registered Firebase app. Re-run `configure_firebase.ps1` with the correct `google-services.json`.
+
+### Android package mismatch
+
+The Android app package must be `com.hatian.hatian`. Registering a new app under a different package will cause the importer to reject the file.
+
+### Email/password sign-in unavailable
+
+Open Firebase Console, then enable **Authentication -> Sign-in method -> Email/Password**.
+
+### Firestore permission-denied errors
+
+Verify that:
+
+- the user is signed in;
+- `firestore.rules` is published;
+- the current user is in `memberIds`;
+- profile and settlement fields match the documented data shape.
+
+### Missing or slow balance updates
+
+Check the network connection and confirm that settlements have status `settled`. Pending repayments are intentionally not included in the balance calculation.
+
+### Dependency or SDK problems
+
+```powershell
+flutter doctor -v
+flutter clean
+flutter pub get
+```
+
+## Contributors
+
+Hatian is developed and maintained by:
+
+- [ALfish152](https://github.com/ALfish152)
+- [Kenfrannn](https://github.com/Kenfrannn)
+- [shany20](https://github.com/shany20)
+- [LazyAustin525](https://github.com/LazyAustin525)
+
+Contribution data is also available through the [GitHub contributors page](https://github.com/ALfish152/Hatian/graphs/contributors).
+
+## Contributing
+
+Contributions are welcome. Before submitting a change:
+
+1. Create a feature branch from `main`.
+2. Keep UI, models, services, and data rules consistent.
+3. Store money as integer centavos.
+4. Add or update focused tests for changed behavior.
+5. Run `flutter analyze` and `flutter test`.
+6. Open a pull request with a clear summary and testing steps.
+
+For larger features, first open an issue describing the proposed behavior and Firestore data impact.
