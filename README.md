@@ -9,6 +9,8 @@
 
 Hatian lets people create private spending groups, add shared expenses, split costs equally or with custom amounts, and record repayments. It keeps monetary values in **integer centavos** and displays them in Philippine pesos (`₱`), avoiding floating-point rounding errors.
 
+## What you can do
+
 ### Accounts and profiles
 
 - Register and sign in with email and password.
