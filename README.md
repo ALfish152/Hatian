@@ -7,7 +7,7 @@
 [![Firebase](https://img.shields.io/badge/Firebase-Auth%20%2B%20Firestore-FFCA28?logo=firebase&logoColor=black)](https://firebase.google.com/)
 [![Platform](https://img.shields.io/badge/Platform-Android%20%7C%20Web-2B6CB0)](https://github.com/ALfish152/Hatian)
 
-Hatian lets people create private spending groups, add shared expenses, split costs equally or with custom amounts, and record repayments. It keeps monetary values in **integer centavos** and displays them in Philippine pesos (`₱`), avoiding floating-point rounding errors.
+Hatian lets people create private spending groups, add shared expenses, split costs equally or with custom amounts, and record repayments.
 
 ## What you can do
 
@@ -16,7 +16,7 @@ Hatian lets people create private spending groups, add shared expenses, split co
 - Register and sign in with email and password.
 - Reset a forgotten password through Firebase.
 - Use a live profile backed by `users/{uid}`.
-- Store a short payment note, such as a GCash or Maya handle.
+- Store a short payment note, such as a GCash handle.
 - Choose light or dark theme.
 
 ### Groups
@@ -51,8 +51,6 @@ Hatian lets people create private spending groups, add shared expenses, split co
    - negative: the member owes money
 5. **Settle a debt.** The payer marks a repayment as pending. The recipient confirms it after receiving the payment.
 6. **Watch balances update.** Only confirmed settlements change the displayed net balances.
-
-Payment methods can include Cash, GCash, Maya, Bank Transfer, and any other method included in the app's settlement model.
 
 ## Tech stack
 
